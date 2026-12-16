@@ -1,14 +1,24 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+import logging
+import sys
 import traceback
 
 from app.config.config import settings
+
+logger = logging.getLogger("bookophilic")
+
+# Fail loudly with a concise one-line message in production if JWT_SECRET is missing or left at dev placeholder
+try:
+    settings.validate_production_security()
+except RuntimeError as exc:
+    logger.critical("%s", exc)
+    print(str(exc), file=sys.stderr, flush=True)
+    sys.exit(1)
+
 from app.database.connection import engine
 from app.database.db import Base
-
-# Fail loudly in production if JWT_SECRET is missing or left at dev placeholder
-settings.validate_production_security()
 
 # Import all models to ensure they are registered with Base.metadata before create_all
 from app.models.user_model import User, UserPreference
@@ -23,9 +33,12 @@ try:
     print("Database tables initialized successfully.")
 
     from sqlalchemy import text
+    is_postgres = engine.dialect.name == "postgresql"
+    default_bool = "FALSE" if is_postgres else "0"
+    datetime_type = "TIMESTAMP" if is_postgres else "DATETIME"
     try:
         with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE books ADD COLUMN is_life_changing BOOLEAN DEFAULT 0"))
+            conn.execute(text(f"ALTER TABLE books ADD COLUMN is_life_changing BOOLEAN DEFAULT {default_bool}"))
         print("Column is_life_changing added to books table successfully.")
     except Exception:
         pass
@@ -39,7 +52,7 @@ try:
 
     try:
         with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE users ADD COLUMN otp_expiry DATETIME DEFAULT NULL"))
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN otp_expiry {datetime_type} DEFAULT NULL"))
         print("Column otp_expiry added to users table successfully.")
     except Exception:
         pass
@@ -138,7 +151,7 @@ def read_root():
 @app.get("/api/health")
 def health_check():
     from sqlalchemy import text
-    from app.database.connection import SessionLocal
+    from app.database.connection import DB_PERSISTENT, SessionLocal
     from app.services.agentic_rag_service import AgenticRagService
 
     db_ok = False
@@ -155,5 +168,6 @@ def health_check():
     return {
         "status": "ok" if db_ok else "degraded",
         "db": db_ok,
+        "db_persistent": DB_PERSISTENT,
         **agentic_info,
     }

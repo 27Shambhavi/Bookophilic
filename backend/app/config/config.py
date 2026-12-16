@@ -9,7 +9,7 @@ DEFAULT_DEV_JWT_SECRET = "supersecretjwtkeyforbookophilic123!"
 
 
 class Settings(BaseSettings):
-    DATABASE_URL: str = "mysql+pymysql://root:password@localhost:3306/bookophilic"
+    DATABASE_URL: str = ""
     JWT_SECRET: str = DEFAULT_DEV_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
@@ -44,8 +44,7 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
-        env = (self.ENVIRONMENT or "").strip().lower()
-        return env == "production" or os.getenv("RENDER", "").strip().lower() == "true"
+        return (self.ENVIRONMENT or "").strip().lower() == "production"
 
     def validate_production_security(self) -> None:
         """Fail loudly in production if JWT_SECRET is missing or left at dev placeholder."""
