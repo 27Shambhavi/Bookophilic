@@ -26,8 +26,7 @@ from agentic_rag.reindex import backup_vector_file
 from agentic_rag.tools.library_search import LibrarySearchTool
 from agentic_rag.tools.web_ingest import SSRFBlockedError, WebIngestTool, validate_and_normalize_url
 from agentic_rag.tools.web_search import WebSearchTool
-from agentic_rag.vector_store import SimpleVectorStoreBackend
-from embeddings.vector_store import SimpleVectorStore
+from agentic_rag.vector_store import AgenticJsonStore, SimpleVectorStoreBackend
 
 
 def _deterministic_embed(texts):
@@ -160,10 +159,11 @@ class TestGeminiFailover(unittest.TestCase):
 class TestVectorSafetyAndSSRF(unittest.TestCase):
     def test_different_dimensions_are_never_compared(self):
         with tempfile.TemporaryDirectory() as tmp:
-            vpath = os.path.join(tmp, "vectors.json")
-            raw = SimpleVectorStore(filepath=vpath)
-            # Legacy 128-dim vector
-            raw.add_vector("legacy_128", [0.5] * 128)
+            vpath = os.path.join(tmp, "agentic_vectors.json")
+            raw = AgenticJsonStore(filepath=vpath)
+            # Legacy 128-dim vector entry
+            raw.store["legacy_128"] = [0.5] * 128
+            raw.save()
             backend = SimpleVectorStoreBackend(store=raw)
             backend.add(
                 "real_32",
