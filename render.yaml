@@ -2,12 +2,14 @@ services:
   - type: web
     name: bookophilic-api
     runtime: python
-    buildCommand: pip install -r backend/requirements.txt
-    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     # IMPORTANT: Render's default filesystem is ephemeral (bookophilic.db and dataset/embeddings/*.json
     # are wiped on every deploy or restart). Set DATABASE_URL to a managed PostgreSQL/MySQL database
     # (or attach a Render Persistent Disk mounted at /data on paid plans).
+    # Python version is read from backend/.python-version (3.11.8) and PYTHON_VERSION below.
     envVars:
       - key: PYTHON_VERSION
         value: "3.11.8"

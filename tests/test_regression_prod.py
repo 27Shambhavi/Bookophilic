@@ -223,11 +223,51 @@ class TestGeminiEmbeddingsAndProductionConfig(unittest.TestCase):
         from app.config.config import DEFAULT_DEV_JWT_SECRET, Settings
 
         prod_bad = Settings(ENVIRONMENT="production", JWT_SECRET=DEFAULT_DEV_JWT_SECRET)
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(RuntimeError) as ctx:
             prod_bad.validate_production_security()
+        self.assertIn("JWT_SECRET", str(ctx.exception))
+
+        prod_empty = Settings(ENVIRONMENT="production", JWT_SECRET="")
+        with self.assertRaises(RuntimeError) as ctx_empty:
+            prod_empty.validate_production_security()
+        self.assertIn("JWT_SECRET", str(ctx_empty.exception))
+
+        # Non-production must NOT fail even when JWT_SECRET is default and RENDER=true
+        with patch.dict(os.environ, {"RENDER": "true"}, clear=False):
+            dev_ok = Settings(ENVIRONMENT="development", JWT_SECRET=DEFAULT_DEV_JWT_SECRET)
+            self.assertFalse(dev_ok.is_production)
+            dev_ok.validate_production_security()
 
         prod_good = Settings(ENVIRONMENT="production", JWT_SECRET="a-very-strong-prod-secret-xyz")
+        self.assertTrue(prod_good.is_production)
         prod_good.validate_production_security()
+
+    def test_normalize_database_url_and_default(self):
+        from app.config.config import Settings
+        from app.database.connection import normalize_database_url
+
+        dev_settings = Settings(ENVIRONMENT="development", DATABASE_URL="")
+        self.assertEqual(dev_settings.DATABASE_URL, "")
+        self.assertEqual(
+            normalize_database_url("postgres://user:pass@dpg-xyz.oregon-postgres.render.com/bookophilic"),
+            "postgresql://user:pass@dpg-xyz.oregon-postgres.render.com/bookophilic?sslmode=require",
+        )
+        self.assertEqual(
+            normalize_database_url("postgresql://user:pass@host/db?sslmode=disable"),
+            "postgresql://user:pass@host/db?sslmode=disable",
+        )
+        self.assertEqual(
+            normalize_database_url("postgresql://user:pass@localhost:5432/db"),
+            "postgresql://user:pass@localhost:5432/db",
+        )
+
+    def test_health_reports_db_persistent(self):
+        _, client = _build_test_client()
+        r = client.get("/api/health")
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertIn("db_persistent", body)
+        self.assertIsInstance(body["db_persistent"], bool)
 
 
 if __name__ == "__main__":

@@ -171,6 +171,44 @@ flowchart TD
 
 ---
 
+## Deploying the backend on Render
+
+If you configure your Render Web Service manually (matching `render.yaml`), use these service settings:
+- **Root Directory**: `backend`
+- **Python Version**: `3.11.8` (read automatically from `backend/.python-version`)
+- **Build Command**: `pip install -r requirements.txt`
+- **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Health Check Path**: `/api/health`
+
+Set these environment variable **names** in the Render Dashboard (**Environment** tab):
+- Required in production:
+  - `ENVIRONMENT` = `production`
+  - `JWT_SECRET` = strong random secret (see generation command below; the app refuses to start in production without it)
+  - `DATABASE_URL` = hosted PostgreSQL or MySQL connection URL (if omitted, the backend starts in ephemeral local SQLite mode and reports `"db_persistent": false` on `/api/health`)
+  - `ALLOWED_ORIGINS` = comma-separated allowed frontend origins (e.g. `https://bookophilic.vercel.app`)
+- Recommended for AI & Agentic RAG features:
+  - `GEMINI_API_KEY`
+  - `GEMINI_MODELS` (e.g. `gemini-2.5-flash,gemini-2.5-flash-lite`)
+  - `EMBEDDING_PROVIDER` (`gemini` on free/lightweight Render instances without PyTorch; `sentence_transformers` locally)
+  - `GEMINI_EMBEDDING_MODEL` (e.g. `gemini-embedding-001`)
+  - `AGENT_MAX_RETRIES` (default `2`)
+  - `RELEVANCE_THRESHOLD` (default `0.35`)
+- Optional:
+  - `TAVILY_API_KEY` (DuckDuckGo is used automatically when omitted)
+  - `OLLAMA_BASE_URL` (leave unset in cloud deployments)
+
+**Generate a strong `JWT_SECRET`:**
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+**Create a free PostgreSQL `DATABASE_URL` on Render:**
+1. In the Render Dashboard, click **New + -> PostgreSQL**, select the **Free** plan, and create the database.
+2. Open the database's **Info** / **Connect** page and copy its **Internal Database URL** (if hosted in the same Render region) or **External Database URL**.
+3. Paste that connection string into your Web Service's `DATABASE_URL` environment variable (`postgres://` URLs are automatically normalized to `postgresql://` with `sslmode=require` for hosted databases).
+
+---
+
 ## 🔌 Agentic RAG & Web RAG API Endpoints
 
 All new endpoints require JWT authentication (`Authorization: Bearer <token>`) and isolate every vector, document, and tool call to `current_user.id`. Existing endpoints (including `POST /api/ai/rag`) remain unchanged.
