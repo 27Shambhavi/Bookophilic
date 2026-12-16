@@ -1,5 +1,14 @@
+import os
+import sys
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+# Ensure local ai-services takes precedence over site-packages namespace collisions
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_AI_SERVICES_DIR = os.path.join(_ROOT_DIR, "ai-services")
+if _AI_SERVICES_DIR not in sys.path:
+    sys.path.insert(0, _AI_SERVICES_DIR)
+
 from app.database.connection import engine
 from app.database.db import Base
 
