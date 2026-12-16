@@ -107,9 +107,12 @@ class RecommendationService:
         # 6. Save new recommendations to database
         db_recs = []
         for r in recs:
+            raw_book_id = r.get("book_id")
+            # System catalog uses negative IDs (-100, -101...) which violate FK constraints in PostgreSQL/MySQL
+            valid_book_id = raw_book_id if (isinstance(raw_book_id, int) and raw_book_id > 0) else None
             db_rec = Recommendation(
                 user_id=user_id,
-                book_id=r["book_id"],
+                book_id=valid_book_id,
                 recommended_title=r["recommended_title"],
                 recommended_author=r["recommended_author"],
                 reason=r["reason"],
@@ -119,4 +122,6 @@ class RecommendationService:
             db_recs.append(db_rec)
 
         db.commit()
+        for rec in db_recs:
+            db.refresh(rec)
         return db_recs

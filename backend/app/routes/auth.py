@@ -93,12 +93,19 @@ def update_preferences(
     if pref_data.theme is not None:
         prefs.theme = pref_data.theme
     if pref_data.reading_goal_pages is not None:
-        prefs.reading_goal_pages = pref_data.reading_goal_pages
+        prefs.reading_goal_pages = max(1, int(pref_data.reading_goal_pages))
     if pref_data.avatar is not None:
         prefs.avatar = pref_data.avatar
         
-    db.commit()
-    db.refresh(prefs)
+    try:
+        db.commit()
+        db.refresh(prefs)
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Could not save preferences: {str(exc)[:180]}",
+        )
     return prefs
 
 @router.post("/forgot-password")

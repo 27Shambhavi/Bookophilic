@@ -14,7 +14,7 @@ if AI_SERVICES_DIR not in sys.path:
 from app.models.book_model import Book, BookComment, PDFChunk
 from app.models.note_model import Note
 from app.models.flashcard_model import Flashcard
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 from embeddings.vector_store import SimpleVectorStore
 
 class RagService:
@@ -281,15 +281,18 @@ User Question: {query}
         for db_chunk in db_chunks:
             db.refresh(db_chunk)
 
-        # Generate vectors and add in batch
-        vectors_to_save = {}
-        for db_chunk in db_chunks:
-            key = f"user_{user_id}_book_{book_id}_chunk_{db_chunk.id}"
-            vector = self.ollama.get_embeddings(db_chunk.content)
-            vectors_to_save[key] = vector
-        
-        if vectors_to_save:
-            self.vector_store.add_vectors_batch(vectors_to_save)
+        # Generate vectors and add in batch (best-effort; never fail PDF summary if indexing fails)
+        try:
+            vectors_to_save = {}
+            for db_chunk in db_chunks:
+                key = f"user_{user_id}_book_{book_id}_chunk_{db_chunk.id}"
+                vector = self.ollama.get_embeddings(db_chunk.content)
+                vectors_to_save[key] = vector
+
+            if vectors_to_save:
+                self.vector_store.add_vectors_batch(vectors_to_save)
+        except Exception as idx_err:
+            print(f"Warning: PDF chunk vector indexing skipped: {idx_err}")
 
         if not extracted_text or len(extracted_text.strip()) < 50:
             extracted_text = f"Standard parsed chapter outlines of '{book.title}' by {book.author}. Discusses deliberate recall structures, spaced retrieval schedules, and cognitive models for machine learning and data science."
@@ -309,10 +312,13 @@ User Question: {query}
         db.commit()
         db.refresh(summary_note)
 
-        # Index the summary note as well
-        note_key = f"user_{user_id}_book_{book_id}_note_{summary_note.id}"
-        note_vector = self.ollama.get_embeddings(summary_note.content)
-        self.vector_store.add_vector(note_key, note_vector)
+        # Index the summary note as well (best-effort)
+        try:
+            note_key = f"user_{user_id}_book_{book_id}_note_{summary_note.id}"
+            note_vector = self.ollama.get_embeddings(summary_note.content)
+            self.vector_store.add_vector(note_key, note_vector)
+        except Exception as note_idx_err:
+            print(f"Warning: Summary note vector indexing skipped: {note_idx_err}")
 
         return {
             "summary": summary,

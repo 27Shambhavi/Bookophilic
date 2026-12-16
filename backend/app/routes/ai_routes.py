@@ -7,7 +7,11 @@ from app.models.user_model import User
 from app.dependencies.auth import get_current_user
 from app.services.analytics_service import AnalyticsService
 from app.services.rag_service import RagService
-from app.services.agentic_rag_service import AgenticRagService, SSRFBlockedError
+from app.services.agentic_rag_service import (
+    AgenticRagService,
+    AgenticSSRFError,
+    AgenticUnavailableError,
+)
 from app.schemas.agentic_rag_schema import (
     AgenticRagRequest,
     AgenticRagResponse,
@@ -168,7 +172,9 @@ def query_agentic_rag(
             mentor=req.mentor,
             url=req.url,
         )
-    except SSRFBlockedError as exc:
+    except AgenticUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except AgenticSSRFError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -188,7 +194,9 @@ def ingest_web_source(
         raise HTTPException(status_code=400, detail="URL cannot be empty")
     try:
         return agentic_rag_service.ingest_web_url(user_id=current_user.id, url=req.url.strip())
-    except SSRFBlockedError as exc:
+    except AgenticUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except AgenticSSRFError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -203,6 +211,8 @@ def ingest_web_source(
 def list_web_sources(current_user: User = Depends(get_current_user)):
     try:
         return agentic_rag_service.list_web_sources(user_id=current_user.id)
+    except AgenticUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except Exception:
         raise HTTPException(status_code=500, detail="Could not retrieve web sources.")
 
@@ -221,6 +231,8 @@ def delete_web_source(
             "doc_id": doc_id,
             "message": "Web source removed successfully",
         }
+    except AgenticUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except HTTPException:
         raise
     except Exception:

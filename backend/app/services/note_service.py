@@ -13,7 +13,7 @@ if AI_SERVICES_DIR not in sys.path:
 
 from summarization.summarizer import BookSummarizer
 from agents.reflection_agent import ReflectionAgent
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 from embeddings.vector_store import SimpleVectorStore
 
 class NoteService:
@@ -93,11 +93,15 @@ class NoteService:
         return dot_product / (magnitude_v1 * magnitude_v2)
 
     def _get_cached_embedding(self, key: str, text: str) -> list:
-        vector = self.vector_store.get_vector(key)
-        if not vector:
-            vector = self.ollama.get_embeddings(text)
-            self.vector_store.add_vector(key, vector)
-        return vector
+        try:
+            vector = self.vector_store.get_vector(key)
+            if not vector:
+                vector = self.ollama.get_embeddings(text)
+                self.vector_store.add_vector(key, vector)
+            return vector
+        except Exception as exc:
+            print(f"Warning: Note embedding skipped: {exc}")
+            return []
 
     def semantic_search_notes(self, db: Session, user_id: int, query: str) -> list:
         notes = db.query(Note).filter(Note.user_id == user_id).all()
