@@ -3,6 +3,7 @@ import Navbar from '../../components/Navbar/Navbar';
 import Sidebar from '../../components/Sidebar/Sidebar';
 import { User, Save, Settings, Loader2, AlertCircle, CheckCircle, Clock, BookOpen } from 'lucide-react';
 import authService from '../../services/authService';
+import { getApiErrorMessage } from '../../services/apiClient';
 import { useNavigate } from 'react-router-dom';
 
 const AVATAR_OPTIONS = [
@@ -20,6 +21,9 @@ export default function Profile() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [saveSuccess, setSaveSuccess] = useState('');
+  const [profileLoadError, setProfileLoadError] = useState('');
 
   // Profile preferences states
   const [email, setEmail] = useState('');
@@ -62,6 +66,7 @@ export default function Profile() {
         }
       } catch (err) {
         console.error(err);
+        setProfileLoadError(getApiErrorMessage(err, 'Failed to load profile settings.'));
       } finally {
         setLoading(false);
       }
@@ -128,19 +133,19 @@ export default function Profile() {
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setSaveError('');
+    setSaveSuccess('');
     try {
       await authService.updatePreferences({
         preferred_genres: preferredGenres,
         theme: theme,
-        reading_goal_pages: parseInt(readingGoal),
+        reading_goal_pages: parseInt(readingGoal, 10) || 50,
         avatar: avatar,
       });
-      alert("Settings updated successfully!");
-      // Reload page to refresh navbar avatar
-      window.location.reload();
+      setSaveSuccess('Settings updated successfully!');
     } catch (err) {
       console.error(err);
-      alert("Failed to update profile settings.");
+      setSaveError(getApiErrorMessage(err, 'Failed to update profile settings.'));
     } finally {
       setSaving(false);
     }
@@ -337,22 +342,42 @@ export default function Profile() {
                   </div>
                 </div>
 
-                <div className="border-t border-white/5 pt-5 flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="flex items-center gap-2 px-5 py-3 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-bold text-sm shadow-glass-glow transition-all cursor-pointer active:scale-98"
-                  >
-                    {saving ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" /> Saving...
-                      </>
-                    ) : (
-                      <>
-                        <Save className="w-4 h-4" /> Save Preferences
-                      </>
-                    )}
-                  </button>
+                <div className="border-t border-white/5 pt-5 space-y-3">
+                  {profileLoadError && (
+                    <div className="bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl p-3 flex items-start gap-2 text-xs font-semibold">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{profileLoadError}</span>
+                    </div>
+                  )}
+                  {saveError && (
+                    <div className="bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl p-3 flex items-start gap-2 text-xs font-semibold">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{saveError}</span>
+                    </div>
+                  )}
+                  {saveSuccess && (
+                    <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl p-3 flex items-start gap-2 text-xs font-semibold">
+                      <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{saveSuccess}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="flex items-center gap-2 px-5 py-3 rounded-xl bg-teal-500 hover:bg-teal-600 text-white font-bold text-sm shadow-glass-glow transition-all cursor-pointer active:scale-98"
+                    >
+                      {saving ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" /> Saving...
+                        </>
+                      ) : (
+                        <>
+                          <Save className="w-4 h-4" /> Save Preferences
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </form>
 

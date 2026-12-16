@@ -1,118 +1,94 @@
-import axios from 'axios';
-import authService from './authService';
-
-const API_URL = import.meta.env.VITE_API_URL || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:8000/api' : 'https://bookophilic.onrender.com/api');
+import apiClient from './apiClient';
 
 const aiService = {
+  async getHealth() {
+    const response = await apiClient.get('/health', { timeout: 8000 });
+    return response.data;
+  },
+
   // Flashcards APIs
   async getFlashcards() {
-    const response = await axios.get(`${API_URL}/flashcards/`, {
-      headers: authService.getAuthHeaders(),
-    });
+    const response = await apiClient.get('/flashcards/');
     return response.data;
   },
 
   async getBookFlashcards(bookId) {
-    const response = await axios.get(`${API_URL}/flashcards/book/${bookId}`, {
-      headers: authService.getAuthHeaders(),
-    });
+    const response = await apiClient.get(`/flashcards/book/${bookId}`);
     return response.data;
   },
 
   async getDueFlashcards() {
-    const response = await axios.get(`${API_URL}/flashcards/due`, {
-      headers: authService.getAuthHeaders(),
-    });
+    const response = await apiClient.get('/flashcards/due');
     return response.data;
   },
 
   async createFlashcard(bookId, question, answer, difficulty = 'medium') {
-    const response = await axios.post(
-      `${API_URL}/flashcards/`,
-      { book_id: bookId, question, answer, difficulty },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/flashcards/', {
+      book_id: bookId,
+      question,
+      answer,
+      difficulty,
+    });
     return response.data;
   },
 
   async generateFlashcards(bookId, textContent, count = 5) {
-    const response = await axios.post(
-      `${API_URL}/flashcards/generate`,
-      { book_id: bookId, text_content: textContent, count },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/flashcards/generate', {
+      book_id: bookId,
+      text_content: textContent,
+      count,
+    });
     return response.data;
   },
 
   async submitReview(flashcardId, rating) {
-    const response = await axios.post(
-      `${API_URL}/flashcards/review`,
-      { flashcard_id: flashcardId, rating },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/flashcards/review', {
+      flashcard_id: flashcardId,
+      rating,
+    });
     return response.data;
   },
 
   // Recommendations APIs
   async getRecommendations() {
-    const response = await axios.get(`${API_URL}/recommendations/`, {
-      headers: authService.getAuthHeaders(),
-    });
+    const response = await apiClient.get('/recommendations/');
     return response.data;
   },
 
   async generateRecommendations() {
-    const response = await axios.post(
-      `${API_URL}/recommendations/generate`,
-      {},
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/recommendations/generate', {});
     return response.data;
   },
 
   // Sentiment and Themes
   async analyzeSentiment(text) {
-    const response = await axios.post(
-      `${API_URL}/ai/sentiment`,
-      { text },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/ai/sentiment', { text });
     return response.data;
   },
 
   async analyzeTheme(text) {
-    const response = await axios.post(
-      `${API_URL}/ai/theme`,
-      { text },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/ai/theme', { text });
     return response.data;
   },
 
   async getReadingCoachingInsights(mentor = 'Socrates') {
-    const response = await axios.get(`${API_URL}/ai/insights`, {
+    const response = await apiClient.get('/ai/insights', {
       params: { mentor },
-      headers: authService.getAuthHeaders(),
     });
-    return response.data; // returns { insights: "..." }
+    return response.data;
   },
 
   // Reading Tracker Sessions
   async startReadingSession(bookId) {
-    const response = await axios.post(
-      `${API_URL}/ai/session/start`,
-      { book_id: bookId },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/ai/session/start', { book_id: bookId });
     return response.data;
   },
 
   async endReadingSession(sessionId, pagesRead, notesTaken) {
-    const response = await axios.post(
-      `${API_URL}/ai/session/end/${sessionId}`,
-      { pages_read: pagesRead, notes_taken: notesTaken },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post(`/ai/session/end/${sessionId}`, {
+      pages_read: pagesRead,
+      notes_taken: notesTaken,
+    });
     return response.data;
   },
 
@@ -122,11 +98,7 @@ const aiService = {
     if (bookId) {
       payload.book_id = bookId;
     }
-    const response = await axios.post(
-      `${API_URL}/ai/rag`,
-      payload,
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/ai/rag', payload);
     return response.data;
   },
 
@@ -140,70 +112,48 @@ const aiService = {
     if (mentor) payload.mentor = mentor;
     if (url) payload.url = url;
 
-    const response = await axios.post(
-      `${API_URL}/ai/agentic-rag`,
-      payload,
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/ai/agentic-rag', payload, { timeout: 45000 });
     return response.data;
   },
 
   async ingestWebUrl(url) {
-    const response = await axios.post(
-      `${API_URL}/ai/web-rag/ingest`,
-      { url },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/ai/web-rag/ingest', { url });
     return response.data;
   },
 
   async getWebSources() {
-    const response = await axios.get(
-      `${API_URL}/ai/web-rag/sources`,
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.get('/ai/web-rag/sources');
     return response.data;
   },
 
   async deleteWebSource(docId) {
-    const response = await axios.delete(
-      `${API_URL}/ai/web-rag/sources/${encodeURIComponent(docId)}`,
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.delete(`/ai/web-rag/sources/${encodeURIComponent(docId)}`);
     return response.data;
   },
 
   async uploadBookPdf(bookId, file) {
     const formData = new FormData();
     formData.append('file', file);
-    const response = await axios.post(
-      `${API_URL}/ai/book/${bookId}/upload-pdf`,
-      formData,
-      {
-        headers: {
-          ...authService.getAuthHeaders(),
-          'Content-Type': 'multipart/form-data'
-        }
-      }
-    );
+    const response = await apiClient.post(`/ai/book/${bookId}/upload-pdf`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      timeout: 60000,
+    });
     return response.data;
   },
 
   // Spaced repetition stats and chunk card generation
   async getFlashcardStats() {
-    const response = await axios.get(
-      `${API_URL}/flashcards/stats`,
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.get('/flashcards/stats');
     return response.data;
   },
 
   async generateFlashcardsFromPdf(bookId, count = 5) {
-    const response = await axios.post(
-      `${API_URL}/flashcards/generate-from-pdf`,
-      { book_id: bookId, count },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/flashcards/generate-from-pdf', {
+      book_id: bookId,
+      count,
+    });
     return response.data;
   },
 };

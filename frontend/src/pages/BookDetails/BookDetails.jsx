@@ -11,6 +11,7 @@ import noteService from '../../services/noteService';
 import aiService from '../../services/aiService';
 import authService from '../../services/authService';
 import mentorService from '../../services/mentor_service';
+import { getApiErrorMessage } from '../../services/apiClient';
 
 const parseNoteContent = (content) => {
   const highlightRegex = /^💡 Highlight:\s*(.*)$/m;
@@ -384,7 +385,7 @@ export default function BookDetails() {
       finalContent += `🏷️ Category: ${noteCategory}\n🎨 Color: ${noteColor}`;
 
       const created = await noteService.createNote(bookId, finalContent, page);
-      setNotes([created, ...notes]);
+      setNotes(prev => [created, ...prev]);
       setNoteHighlight('');
       setNoteThought('');
       setNotePage('');
@@ -395,6 +396,7 @@ export default function BookDetails() {
       }
     } catch (err) {
       console.error(err);
+      alert(getApiErrorMessage(err, "Failed to save note. Please try again."));
     }
   };
 

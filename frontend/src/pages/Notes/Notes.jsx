@@ -9,6 +9,7 @@ import {
 import noteService from '../../services/noteService';
 import bookService from '../../services/bookService';
 import authService from '../../services/authService';
+import { getApiErrorMessage } from '../../services/apiClient';
 import { useNavigate } from 'react-router-dom';
 
 const parseNoteContent = (content) => {
@@ -74,6 +75,9 @@ export default function Notes() {
   const [qaCategory, setQaCategory] = useState('Learnings');
   const [qaColor, setQaColor] = useState('yellow');
   const [qaPage, setQaPage] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [quickAddError, setQuickAddError] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
 
   // Daily Wisdom / Flashback state
   const [dailyLearning, setDailyLearning] = useState(null);
@@ -83,6 +87,7 @@ export default function Notes() {
   const [aiToolResults, setAiToolResults] = useState({});
 
   const loadNotesData = async () => {
+    setLoadError('');
     try {
       const notesList = await noteService.getNotes();
       const bList = await bookService.getBooks();
@@ -106,6 +111,7 @@ export default function Notes() {
       }
     } catch (err) {
       console.error(err);
+      setLoadError(getApiErrorMessage(err, "Failed to load notes and library books."));
     } finally {
       setLoading(false);
     }
@@ -135,15 +141,17 @@ export default function Notes() {
 
   const handleQuickAddNote = async (e) => {
     e.preventDefault();
+    setQuickAddError('');
     if (!qaBookId) {
-      alert("Please select a book first!");
+      setQuickAddError("Please select a book first.");
       return;
     }
     if (!qaThought.trim() && !qaHighlight.trim()) {
-      alert("Please enter a quote or thought!");
+      setQuickAddError("Please enter a quote or thought.");
       return;
     }
 
+    setSavingNote(true);
     try {
       let finalContent = "";
       if (qaHighlight.trim()) {
@@ -154,10 +162,13 @@ export default function Notes() {
       }
       finalContent += `🏷️ Category: ${qaCategory}\n🎨 Color: ${qaColor}`;
 
-      const pageVal = qaPage ? parseInt(qaPage) : null;
-      const created = await noteService.createNote(parseInt(qaBookId), finalContent, pageVal);
-      
-      setNotes(prev => [created, ...prev]);
+      const pageVal = qaPage ? parseInt(qaPage, 10) : null;
+      const created = await noteService.createNote(parseInt(qaBookId, 10), finalContent, pageVal);
+
+      setActiveCategoryFilter('all');
+      setSearchQuery('');
+      setIsSemanticSearch(false);
+      setNotes(prev => [created, ...prev.filter(n => n.id !== created.id)]);
       setQaHighlight('');
       setQaThought('');
       setQaBookId('');
@@ -165,10 +176,12 @@ export default function Notes() {
       setQaColor('yellow');
       setQaPage('');
       setQuickAddOpen(false);
-      alert("Insight captured successfully!");
+      await loadNotesData();
     } catch (err) {
       console.error(err);
-      alert("Failed to capture insight.");
+      setQuickAddError(getApiErrorMessage(err, "Failed to capture insight."));
+    } finally {
+      setSavingNote(false);
     }
   };
 
@@ -344,6 +357,19 @@ export default function Notes() {
               </div>
             </div>
           </div>
+
+          {loadError && (
+            <div className="bg-red-500/10 border border-red-500/20 text-red-300 rounded-2xl p-4 flex items-center justify-between gap-4 text-xs font-semibold">
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={loadNotesData}
+                className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-white font-bold cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {/* Flashback & Daily Learning Banner */}
           {!loading && notes.length > 0 && (
@@ -734,6 +760,11 @@ export default function Notes() {
                 </div>
 
                 <form onSubmit={handleQuickAddNote} className="space-y-4">
+                  {quickAddError && (
+                    <div className="bg-red-500/10 border border-red-500/20 text-red-300 rounded-xl p-3 text-xs font-semibold">
+                      {quickAddError}
+                    </div>
+                  )}
                   {/* Select Book */}
                   <div className="space-y-1.5">
                     <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Book Shelf Link *</label>
@@ -837,10 +868,10 @@ export default function Notes() {
                     </button>
                     <button
                       type="submit"
-                      disabled={!qaBookId || (!qaThought.trim() && !qaHighlight.trim())}
+                      disabled={savingNote || !qaBookId || (!qaThought.trim() && !qaHighlight.trim())}
                       className="px-5 py-2.5 rounded-xl bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white font-bold text-xs shadow-glass-glow transition-all cursor-pointer"
                     >
-                      Capture Insight
+                      {savingNote ? 'Saving...' : 'Capture Insight'}
                     </button>
                   </div>
                 </form>

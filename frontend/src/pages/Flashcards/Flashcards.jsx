@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import Navbar from '../../components/Navbar/Navbar';
 import Sidebar from '../../components/Sidebar/Sidebar';
 import FlashcardCard from '../../components/Flashcards/FlashcardCard';
-import { Brain, Award, Loader2, Sparkles, Plus, BookOpen, Undo } from 'lucide-react';
+import { Brain, Award, Loader2, Sparkles, Plus, BookOpen, Undo, AlertCircle, RefreshCw } from 'lucide-react';
 import aiService from '../../services/aiService';
 import bookService from '../../services/bookService';
 import noteService from '../../services/noteService';
 import authService from '../../services/authService';
+import { getApiErrorMessage } from '../../services/apiClient';
 import { useNavigate } from 'react-router-dom';
 
 export default function Flashcards() {
@@ -17,6 +18,8 @@ export default function Flashcards() {
   const [isPracticeMode, setIsPracticeMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [seedError, setSeedError] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [seedCount, setSeedCount] = useState(3);
   const [stats, setStats] = useState({
@@ -27,6 +30,7 @@ export default function Flashcards() {
   });
 
   const loadFlashcards = async () => {
+    setLoadError('');
     try {
       const [allData, dueData, statsData] = await Promise.all([
         aiService.getFlashcards(),
@@ -45,6 +49,7 @@ export default function Flashcards() {
       setCurrentIndex(0);
     } catch (err) {
       console.error("Failed to load flashcards", err);
+      setLoadError(getApiErrorMessage(err, "Failed to load flashcards from the server."));
     } finally {
       setLoading(false);
     }
@@ -91,40 +96,34 @@ export default function Flashcards() {
   };
 
   const handleQuickSeed = async () => {
+    if (seeding) return;
     setSeeding(true);
+    setSeedError('');
     try {
-      // 1. Get user's books
-      let books = [];
-      try {
-        books = await bookService.getBooks();
-      } catch (err) {
-        console.error("Failed to fetch books", err);
-      }
+      // 1. Get user's books (let real auth/network failures abort cleanly rather than masking as empty)
+      const books = await bookService.getBooks();
 
       let bookId;
       let textContent = "";
-      
+
       if (books && books.length > 0) {
-        // Use the first available book
-        const book = books[0];
+        const book =
+          books.find((b) => b.title === "Learning How to Learn") || books[0];
         bookId = book.id;
-        
-        // Fetch notes for this book to make it relevant to notes
+
         try {
           const notesList = await noteService.getBookNotes(bookId);
           if (notesList && notesList.length > 0) {
-            textContent = notesList.map(n => n.content).join("\n");
+            textContent = notesList.map((n) => n.content).join("\n");
           }
         } catch (nErr) {
-          console.error("Failed to fetch notes", nErr);
+          console.error("Failed to fetch notes for seed", nErr);
         }
-        
-        // Fallback to description if no notes
+
         if (!textContent.trim()) {
           textContent = book.description || `A book titled ${book.title} by ${book.author}.`;
         }
       } else {
-        // No books found! Create default book first
         let genreId = null;
         try {
           const genres = await bookService.getGenres();
@@ -150,14 +149,17 @@ export default function Flashcards() {
       }
 
       // 2. Call AI generate endpoint using the text content
-      await aiService.generateFlashcards(bookId, textContent, seedCount);
+      const created = await aiService.generateFlashcards(bookId, textContent, seedCount);
+      if (!created || created.length === 0) {
+        throw new Error("No flashcards were returned by the generator.");
+      }
 
-      alert("Successfully generated NLP/AI study flashcards based on your library context!");
-      // Reload flashcards
       await loadFlashcards();
     } catch (err) {
       console.error("Seeding failed", err);
-      alert("Failed to generate flashcards. Please check if the backend is running.");
+      setSeedError(
+        getApiErrorMessage(err, "Failed to generate flashcards. Please check your connection and retry.")
+      );
     } finally {
       setSeeding(false);
     }
@@ -192,6 +194,22 @@ export default function Flashcards() {
                 Revise key concepts, vocabulary, and formulas using the cognitive SM-2 memory optimizer.
               </p>
             </div>
+
+            {(loadError || seedError) && (
+              <div className="bg-red-500/10 border border-red-500/20 text-red-300 rounded-2xl p-4 flex items-center justify-between gap-4 text-xs font-semibold">
+                <div className="flex items-center gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+                  <span>{seedError || loadError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={seedError ? handleQuickSeed : loadFlashcards}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-white font-bold cursor-pointer shrink-0"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Retry
+                </button>
+              </div>
+            )}
 
             {loading ? (
               <div className="flex flex-col items-center justify-center py-24 gap-3">

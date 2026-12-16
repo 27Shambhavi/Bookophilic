@@ -1,11 +1,9 @@
-import axios from 'axios';
-
-const API_URL = import.meta.env.VITE_API_URL || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:8000/api' : 'https://bookophilic.onrender.com/api');
+import apiClient, { API_URL } from './apiClient';
 
 const authService = {
   async register(email, password, fullName) {
     const cleanEmail = email.trim().toLowerCase();
-    const response = await axios.post(`${API_URL}/auth/register`, {
+    const response = await apiClient.post('/auth/register', {
       email: cleanEmail,
       password,
       full_name: fullName,
@@ -22,7 +20,7 @@ const authService = {
     formData.append('username', cleanEmail);
     formData.append('password', password);
 
-    const response = await axios.post(`${API_URL}/auth/login`, formData, {
+    const response = await apiClient.post('/auth/login', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
@@ -48,9 +46,7 @@ const authService = {
   },
 
   async getMe() {
-    const response = await axios.get(`${API_URL}/auth/me`, {
-      headers: this.getAuthHeaders(),
-    });
+    const response = await apiClient.get('/auth/me');
     return response.data;
   },
 
@@ -60,26 +56,27 @@ const authService = {
   },
 
   async updatePreferences(preferences) {
-    const response = await axios.put(`${API_URL}/auth/preferences`, preferences, {
-      headers: this.getAuthHeaders(),
-    });
+    const response = await apiClient.put('/auth/preferences', preferences);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('profile_updated'));
+    }
     return response.data;
   },
 
   async forgotPassword(email) {
     const cleanEmail = email.trim().toLowerCase();
-    const response = await axios.post(`${API_URL}/auth/forgot-password`, { email: cleanEmail });
+    const response = await apiClient.post('/auth/forgot-password', { email: cleanEmail });
     return response.data;
   },
 
   async verifyOtp(email, otp) {
     const cleanEmail = email.trim().toLowerCase();
-    const response = await axios.post(`${API_URL}/auth/verify-otp`, { email: cleanEmail, otp });
+    const response = await apiClient.post('/auth/verify-otp', { email: cleanEmail, otp });
     return response.data;
   },
 
   async resetPassword(resetToken, newPassword) {
-    const response = await axios.post(`${API_URL}/auth/reset-password`, {
+    const response = await apiClient.post('/auth/reset-password', {
       reset_token: resetToken,
       new_password: newPassword,
     });
@@ -87,21 +84,18 @@ const authService = {
   },
 
   async changePassword(oldPassword, newPassword) {
-    const response = await axios.put(`${API_URL}/auth/change-password`, {
+    const response = await apiClient.put('/auth/change-password', {
       old_password: oldPassword,
       new_password: newPassword,
-    }, {
-      headers: this.getAuthHeaders(),
     });
     return response.data;
   },
 
   async getReadingSessions() {
-    const response = await axios.get(`${API_URL}/ai/sessions`, {
-      headers: this.getAuthHeaders(),
-    });
+    const response = await apiClient.get('/ai/sessions');
     return response.data;
   },
 };
 
+export { API_URL };
 export default authService;

@@ -10,6 +10,7 @@ import logo from '../../assets/logo.jpg';
 export default function Navbar() {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(null);
+  const [hasToken, setHasToken] = useState(() => Boolean(authService.getToken()));
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
@@ -41,21 +42,43 @@ export default function Navbar() {
 
   useEffect(() => {
     const fetchUser = async () => {
+      const token = authService.getToken();
+      setHasToken(Boolean(token));
+      if (!token) {
+        setCurrentUser(null);
+        return;
+      }
       try {
-        if (authService.getToken()) {
-          const user = await authService.getMe();
-          setCurrentUser(user);
-        }
+        const user = await authService.getMe();
+        setCurrentUser(user);
       } catch (err) {
-        console.error("Not authenticated", err);
+        // Keep session active on transient network/5xx errors; 401 is handled by apiClient interceptor
+        if (err?.response?.status === 401) {
+          setCurrentUser(null);
+          setHasToken(false);
+        } else {
+          console.error("Could not refresh profile, keeping active session", err);
+        }
       }
     };
     fetchUser();
+
+    const handleAuthExpired = () => {
+      setCurrentUser(null);
+      setHasToken(false);
+    };
+    window.addEventListener('auth_expired', handleAuthExpired);
+    window.addEventListener('profile_updated', fetchUser);
+    return () => {
+      window.removeEventListener('auth_expired', handleAuthExpired);
+      window.removeEventListener('profile_updated', fetchUser);
+    };
   }, []);
 
   const handleLogout = () => {
     authService.logout();
     setCurrentUser(null);
+    setHasToken(false);
     navigate('/login');
   };
 
@@ -64,7 +87,7 @@ export default function Navbar() {
       <nav className="glass-panel sticky top-0 z-50 w-full px-4 sm:px-6 py-4 flex items-center justify-between border-b border-white/5 shadow-glass">
         <div className="flex items-center gap-3">
           {/* Hamburger button (visible on mobile only, when user is authenticated) */}
-          {currentUser && (
+          {(currentUser || hasToken) && (
             <button
               onClick={() => setIsDrawerOpen(true)}
               className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 md:hidden text-slate-300 hover:text-white cursor-pointer active:scale-95 flex items-center justify-center shrink-0"
@@ -94,16 +117,16 @@ export default function Navbar() {
             {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-500" />}
           </button>
 
-          {currentUser ? (
+          {(currentUser || hasToken) ? (
             <div className="flex items-center gap-4">
               <span className="text-sm text-slate-400 hidden sm:inline">
-                Welcome, <span className="text-white font-medium">{currentUser.full_name || currentUser.email}</span>
+                Welcome, <span className="text-white font-medium">{currentUser?.full_name || currentUser?.email || 'Reader'}</span>
               </span>
               <Link 
                 to="/profile" 
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-white/5 transition-all text-slate-300 hover:text-white hidden md:flex"
               >
-                {currentUser.preferences?.avatar ? (
+                {currentUser?.preferences?.avatar ? (
                   currentUser.preferences.avatar.startsWith('data:image/') ? (
                     <img 
                       src={currentUser.preferences.avatar} 
@@ -195,10 +218,10 @@ export default function Navbar() {
             </div>
 
             {/* Drawer Footer / Account details */}
-            {currentUser && (
+            {(currentUser || hasToken) && (
               <div className="border-t border-white/5 pt-4 space-y-3">
                 <div className="px-2 flex items-center gap-2.5">
-                  {currentUser.preferences?.avatar && (
+                  {currentUser?.preferences?.avatar && (
                     currentUser.preferences.avatar.startsWith('data:image/') ? (
                       <img 
                         src={currentUser.preferences.avatar} 
@@ -211,7 +234,7 @@ export default function Navbar() {
                   )}
                   <div className="overflow-hidden">
                     <span className="block text-[10px] text-slate-500 uppercase tracking-wider font-bold">Logged in as</span>
-                    <span className="block text-xs text-slate-300 font-bold truncate mt-0.5">{currentUser.full_name || currentUser.email}</span>
+                    <span className="block text-xs text-slate-300 font-bold truncate mt-0.5">{currentUser?.full_name || currentUser?.email || 'Reader'}</span>
                   </div>
                 </div>
                 <button

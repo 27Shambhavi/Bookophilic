@@ -1,99 +1,68 @@
-import axios from 'axios';
-import authService from './authService';
-
-const API_URL = import.meta.env.VITE_API_URL || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:8000/api' : 'https://bookophilic.onrender.com/api');
+import apiClient from './apiClient';
 
 const noteService = {
   async getNotes() {
-    const response = await axios.get(`${API_URL}/notes/`, {
-      headers: authService.getAuthHeaders(),
-    });
+    const response = await apiClient.get('/notes/');
     return response.data;
   },
 
   async getBookNotes(bookId) {
-    const response = await axios.get(`${API_URL}/notes/book/${bookId}`, {
-      headers: authService.getAuthHeaders(),
-    });
+    const response = await apiClient.get(`/notes/book/${bookId}`);
     return response.data;
   },
 
   async createNote(bookId, content, pageNumber) {
-    const response = await axios.post(
-      `${API_URL}/notes/`,
-      { book_id: bookId, content, page_number: pageNumber },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.post('/notes/', {
+      book_id: bookId,
+      content,
+      page_number: pageNumber,
+    });
     return response.data;
   },
 
   async updateNote(id, content, pageNumber) {
-    const response = await axios.put(
-      `${API_URL}/notes/${id}`,
-      { content, page_number: pageNumber },
-      { headers: authService.getAuthHeaders() }
-    );
+    const response = await apiClient.put(`/notes/${id}`, {
+      content,
+      page_number: pageNumber,
+    });
     return response.data;
   },
 
   async deleteNote(id) {
-    const response = await axios.delete(`${API_URL}/notes/${id}`, {
-      headers: authService.getAuthHeaders(),
-    });
+    const response = await apiClient.delete(`/notes/${id}`);
     return response.data;
   },
 
   async summarizeNotes(bookId) {
-    const response = await axios.post(
-      `${API_URL}/notes/book/${bookId}/summarize`,
-      {},
-      { headers: authService.getAuthHeaders() }
-    );
-    return response.data; // returns { summary: "..." }
+    const response = await apiClient.post(`/notes/book/${bookId}/summarize`, {});
+    return response.data;
   },
 
   async generateReflections(bookId) {
-    const response = await axios.post(
-      `${API_URL}/notes/book/${bookId}/reflect`,
-      {},
-      { headers: authService.getAuthHeaders() }
-    );
-    return response.data; // returns { reflections: "..." }
+    const response = await apiClient.post(`/notes/book/${bookId}/reflect`, {});
+    return response.data;
   },
-  
+
   async getActionPoints(text) {
-    const response = await axios.post(
-      `${API_URL}/notes/action-points`,
-      { text },
-      { headers: authService.getAuthHeaders() }
-    );
-    return response.data; // returns { action_points: "..." }
+    const response = await apiClient.post('/notes/action-points', { text });
+    return response.data;
   },
 
   async getQuiz(text) {
-    const response = await axios.post(
-      `${API_URL}/notes/quiz`,
-      { text },
-      { headers: authService.getAuthHeaders() }
-    );
-    return response.data; // returns { quiz: "..." }
+    const response = await apiClient.post('/notes/quiz', { text });
+    return response.data;
   },
 
   async getSingleSummary(text) {
-    const response = await axios.post(
-      `${API_URL}/notes/summarize-single`,
-      { text },
-      { headers: authService.getAuthHeaders() }
-    );
-    return response.data; // returns { summary: "..." }
+    const response = await apiClient.post('/notes/summarize-single', { text });
+    return response.data;
   },
 
   async semanticSearch(query) {
-    const response = await axios.get(`${API_URL}/notes/semantic-search`, {
+    const response = await apiClient.get('/notes/semantic-search', {
       params: { query },
-      headers: authService.getAuthHeaders(),
     });
-    return response.data; // returns list of matching notes sorted by score
+    return response.data;
   },
 };
 

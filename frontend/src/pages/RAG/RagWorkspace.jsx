@@ -37,6 +37,7 @@ const ROUTE_META = {
 export default function RagWorkspace() {
   const navigate = useNavigate();
   const [mode, setMode] = useState('agentic'); // 'agentic' | 'classic'
+  const [agenticUnavailableNotice, setAgenticUnavailableNotice] = useState('');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [activeMentor, setActiveMentor] = useState(mentorService.getMentor());
@@ -70,10 +71,25 @@ export default function RagWorkspace() {
 
     const loadWebSources = async () => {
       try {
+        const health = await aiService.getHealth().catch(() => null);
+        if (health && health.agentic === false) {
+          setAgenticUnavailableNotice(
+            'Agentic RAG is unavailable on this server — falling back to Classic Library RAG.'
+          );
+          setMode('classic');
+          return;
+        }
         const list = await aiService.getWebSources();
         setWebSources(Array.isArray(list) ? list : []);
       } catch (err) {
-        console.error('Failed to load web sources', err);
+        if (err?.response?.status === 503) {
+          setAgenticUnavailableNotice(
+            'Agentic RAG is unavailable on this server — falling back to Classic Library RAG.'
+          );
+          setMode('classic');
+        } else {
+          console.error('Failed to load web sources', err);
+        }
       }
     };
     loadWebSources();
@@ -156,22 +172,47 @@ export default function RagWorkspace() {
           },
         ]);
       } else {
-        const res = await aiService.queryAgenticRag(userMsg, {
-          chatHistory: historySnapshot,
-          mentor: activeMentor,
-        });
-        setChats((prev) => [
-          ...prev,
-          {
-            role: 'assistant',
-            content: res.answer,
-            sources: res.sources || [],
-            trace: res.trace || [],
-            route: res.route || 'library_rag',
-            usedFallback: Boolean(res.used_fallback),
-            providerUsed: res.provider_used || 'none',
-          },
-        ]);
+        try {
+          const res = await aiService.queryAgenticRag(userMsg, {
+            chatHistory: historySnapshot,
+            mentor: activeMentor,
+          });
+          setChats((prev) => [
+            ...prev,
+            {
+              role: 'assistant',
+              content: res.answer,
+              sources: res.sources || [],
+              trace: res.trace || [],
+              route: res.route || 'library_rag',
+              usedFallback: Boolean(res.used_fallback),
+              providerUsed: res.provider_used || 'none',
+            },
+          ]);
+        } catch (agentErr) {
+          if (agentErr?.response?.status === 503) {
+            setAgenticUnavailableNotice(
+              agentErr.response?.data?.detail ||
+                'Agentic RAG is currently unavailable — answered using Classic Library RAG.'
+            );
+            setMode('classic');
+            const classicRes = await aiService.queryRag(userMsg);
+            setChats((prev) => [
+              ...prev,
+              {
+                role: 'assistant',
+                content: classicRes.answer,
+                sources: classicRes.sources || [],
+                trace: [],
+                route: 'library_rag',
+                usedFallback: false,
+                providerUsed: 'classic-fallback',
+              },
+            ]);
+          } else {
+            throw agentErr;
+          }
+        }
       }
     } catch (err) {
       console.error(err);
@@ -262,6 +303,12 @@ export default function RagWorkspace() {
             </div>
 
             {/* Chats Container */}
+            {agenticUnavailableNotice && (
+              <div className="flex items-start gap-2 rounded-2xl bg-amber-500/10 border border-amber-500/25 px-4 py-2.5 text-xs text-amber-300">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+                <span>{agenticUnavailableNotice}</span>
+              </div>
+            )}
             <div className="flex-1 overflow-y-auto p-4 bg-slate-900/40 border border-white/5 rounded-3xl space-y-4 pr-2 scrollbar-thin scrollbar-thumb-white/5">
               {chats.map((chat, i) => {
                 const routeInfo = chat.route ? ROUTE_META[chat.route] || ROUTE_META.general : null;
