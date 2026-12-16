@@ -17,12 +17,11 @@ for path in (str(AI_SERVICES_DIR), str(BACKEND_DIR)):
         sys.path.insert(0, path)
 
 from agentic_rag.embeddings import EmbeddingService, get_embedding_service
-from agentic_rag.vector_store import SimpleVectorStoreBackend
-from embeddings.vector_store import SimpleVectorStore
+from agentic_rag.vector_store import AgenticJsonStore, SimpleVectorStoreBackend
 
 
 def backup_vector_file(filepath: str) -> Optional[str]:
-    """Create a timestamped backup of vectors.json before reindexing."""
+    """Create a timestamped backup of vector JSON before reindexing."""
     if not os.path.exists(filepath):
         return None
     ts = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
@@ -42,7 +41,7 @@ def reindex_all_library_vectors(
     from app.models.note_model import Note
 
     embedder = embedder or get_embedding_service()
-    raw_store = SimpleVectorStore(filepath=vector_filepath)
+    raw_store = AgenticJsonStore(filepath=vector_filepath)
     backup_path = backup_vector_file(raw_store.filepath)
     backend = SimpleVectorStoreBackend(store=raw_store)
 

@@ -1,4 +1,4 @@
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 from shared.constants import SENTIMENT_SYSTEM_PROMPT
 from shared.helper import parse_json_response
 

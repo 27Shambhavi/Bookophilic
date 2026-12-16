@@ -1,4 +1,4 @@
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 from flashcard_generation.templates import FLASHCARD_GENERATION_PROMPT
 from shared.constants import FLASHCARD_SYSTEM_PROMPT
 from shared.helper import parse_json_response

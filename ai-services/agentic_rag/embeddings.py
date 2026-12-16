@@ -85,7 +85,6 @@ class NumpyBertSentenceEncoder:
         ).astype(np.float32)
         x = self._layer_norm(x, w["embeddings.LayerNorm.weight"], w["embeddings.LayerNorm.bias"], self.eps)
 
-        # Additive attention mask: (batch, 1, 1, seq_len)
         ext_mask = (1.0 - attention_mask[:, None, None, :]) * -10000.0
         scale = 1.0 / math.sqrt(self.head_dim)
 
@@ -120,7 +119,6 @@ class NumpyBertSentenceEncoder:
                 self.eps,
             )
 
-        # Mean pooling
         mask_exp = attention_mask[:, :, None]
         summed = np.sum(x * mask_exp, axis=1)
         counts = np.clip(np.sum(mask_exp, axis=1), a_min=1e-9, a_max=None)
@@ -154,7 +152,7 @@ def _find_local_hf_snapshot(model_name: str) -> Optional[str]:
 
 
 class EmbeddingService:
-    """Lazy-singleton embedding provider supporting Sentence Transformers and Ollama."""
+    """Lazy-singleton embedding provider supporting Gemini API, Sentence Transformers, and Ollama."""
 
     _lock = threading.Lock()
     _st_models: dict[str, Any] = {}
@@ -163,22 +161,34 @@ class EmbeddingService:
         self,
         provider: Optional[str] = None,
         model_name: Optional[str] = None,
+        gemini_api_key: Optional[str] = None,
+        gemini_embedding_model: Optional[str] = None,
         ollama_base_url: Optional[str] = None,
         ollama_model: Optional[str] = None,
         encoder: Any = None,
+        genai_client: Any = None,
     ):
         settings = get_settings()
         self.provider = (provider or settings.EMBEDDING_PROVIDER or "sentence_transformers").strip().lower()
         self.model_name = (model_name or getattr(settings, "EMBEDDING_MODEL", "all-MiniLM-L6-v2") or "all-MiniLM-L6-v2").strip()
+        self.gemini_api_key = (gemini_api_key if gemini_api_key is not None else getattr(settings, "GEMINI_API_KEY", "")) or ""
+        self.gemini_embedding_model = (
+            gemini_embedding_model
+            or getattr(settings, "GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
+            or "gemini-embedding-001"
+        ).strip()
         self.ollama_base_url = (ollama_base_url if ollama_base_url is not None else (settings.OLLAMA_BASE_URL or "")).strip()
         self.ollama_model = (ollama_model or settings.OLLAMA_MODEL or "llama3").strip()
         self._custom_encoder = encoder
+        self._genai_client = genai_client
         self._dimension: Optional[int] = (
             384 if (self.provider == "sentence_transformers" and "MiniLM-L6-v2" in self.model_name) else None
         )
 
     @property
     def active_model_id(self) -> str:
+        if self.provider == "gemini":
+            return f"gemini:{self.gemini_embedding_model}"
         if self.provider == "ollama":
             return f"ollama:{self.ollama_model}"
         return f"{self.provider}:{self.model_name}"
@@ -203,7 +213,7 @@ class EmbeddingService:
                     cls._st_models[model_name] = model
                 except (OSError, ImportError) as dll_err:
                     logger.warning(
-                        "SentenceTransformer DLL unavailable (%s); trying NumPy safetensors encoder.",
+                        "SentenceTransformer unavailable (%s); trying NumPy safetensors encoder.",
                         dll_err,
                     )
                     snap = _find_local_hf_snapshot(model_name)
@@ -213,6 +223,16 @@ class EmbeddingService:
                         ) from dll_err
                     cls._st_models[model_name] = NumpyBertSentenceEncoder(snap)
             return cls._st_models[model_name]
+
+    def _get_genai_client(self):
+        if self._genai_client is not None:
+            return self._genai_client
+        if not self.gemini_api_key:
+            raise RuntimeError("GEMINI_API_KEY is not configured for gemini embeddings.")
+        from google import genai
+
+        self._genai_client = genai.Client(api_key=self.gemini_api_key)
+        return self._genai_client
 
     def embed_text(self, text: str) -> List[float]:
         """Generate a real embedding vector for a single string."""
@@ -233,6 +253,26 @@ class EmbeddingService:
                 self._dimension = len(vecs[0])
             return vecs
 
+        if self.provider == "gemini":
+            client = self._get_genai_client()
+            response = client.models.embed_content(
+                model=self.gemini_embedding_model,
+                contents=cleaned,
+            )
+            vectors: List[List[float]] = []
+            for emb in getattr(response, "embeddings", []) or []:
+                vals = list(getattr(emb, "values", []) or [])
+                if vals:
+                    norm = math.sqrt(sum(v * v for v in vals))
+                    if norm > 0:
+                        vals = [v / norm for v in vals]
+                vectors.append(vals)
+            if len(vectors) != len(cleaned) or any(not v for v in vectors):
+                raise RuntimeError("Gemini embeddings API returned incomplete embedding vectors.")
+            if vectors:
+                self._dimension = len(vectors[0])
+            return vectors
+
         if self.provider == "sentence_transformers":
             model = self._get_sentence_transformer(self.model_name)
             encoded = model.encode(cleaned, normalize_embeddings=True)
@@ -245,7 +285,7 @@ class EmbeddingService:
             if not self.ollama_base_url:
                 raise RuntimeError("OLLAMA_BASE_URL is not configured for ollama embeddings.")
             url = f"{self.ollama_base_url.rstrip('/')}/api/embeddings"
-            vectors: List[List[float]] = []
+            vectors = []
             for item in cleaned:
                 resp = requests.post(
                     url,

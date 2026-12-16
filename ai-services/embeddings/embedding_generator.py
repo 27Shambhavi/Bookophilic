@@ -1,4 +1,4 @@
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 from typing import List
 
 class EmbeddingGenerator:

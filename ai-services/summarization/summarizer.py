@@ -1,4 +1,4 @@
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 from summarization.prompts import SUMMARIZE_BOOK_PROMPT, SUMMARIZE_NOTES_PROMPT
 from shared.constants import SUMMARIZATION_SYSTEM_PROMPT
 

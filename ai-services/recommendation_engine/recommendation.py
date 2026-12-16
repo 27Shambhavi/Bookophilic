@@ -2,7 +2,7 @@ from typing import List, Dict, Any
 from recommendation_engine.similarity import genre_overlap, compute_combined_score
 from embeddings.embedding_generator import EmbeddingGenerator
 from shared.helper import cosine_similarity
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 
 class BookRecommendationEngine:
     def __init__(self, ollama_client: OllamaClient = None):

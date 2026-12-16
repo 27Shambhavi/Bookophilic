@@ -1,12 +1,12 @@
-"""Pluggable VectorStore interface and SimpleVectorStore backend."""
+"""Isolated VectorStore interface and JSON backend for Bookophilic Agentic RAG."""
 
 from __future__ import annotations
 
+import json
 import math
+import os
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
-
-from embeddings.vector_store import SimpleVectorStore
 
 
 def _cosine_similarity(v1: List[float], v2: List[float]) -> float:
@@ -70,11 +70,90 @@ class VectorStore(ABC):
         ...
 
 
-class SimpleVectorStoreBackend(VectorStore):
-    """Default VectorStore backed by SimpleVectorStore with dimension & model safety."""
+class AgenticJsonStore:
+    """Dedicated JSON persistence for Agentic RAG (separate from classic vectors.json)."""
 
-    def __init__(self, store: Optional[SimpleVectorStore] = None, filepath: Optional[str] = None):
-        self.store = store or SimpleVectorStore(filepath=filepath)
+    def __init__(self, filepath: Optional[str] = None):
+        if filepath is None:
+            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            self.filepath = os.path.join(base_dir, "dataset", "embeddings", "agentic_vectors.json")
+        else:
+            self.filepath = filepath
+
+        os.makedirs(os.path.dirname(self.filepath), exist_ok=True)
+        self.store: Dict[str, Dict[str, Any]] = {}
+        self.load()
+
+    def load(self) -> None:
+        if os.path.exists(self.filepath):
+            try:
+                with open(self.filepath, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                    if isinstance(loaded, dict):
+                        self.store = loaded
+            except Exception as e:
+                print(f"Error loading agentic vector store: {e}")
+                self.store = {}
+
+    def save(self) -> None:
+        try:
+            with open(self.filepath, "w", encoding="utf-8") as f:
+                json.dump(self.store, f)
+        except Exception as e:
+            print(f"Error saving agentic vector store: {e}")
+
+    def add_record(
+        self,
+        vector_id: str,
+        vector: List[float],
+        metadata: Optional[Dict[str, Any]] = None,
+        embedding_model: Optional[str] = None,
+        dimension: Optional[int] = None,
+    ) -> None:
+        self.store[vector_id] = {
+            "vector": vector,
+            "embedding_model": embedding_model or "unknown",
+            "dimension": dimension if dimension is not None else len(vector),
+            "metadata": metadata or {},
+        }
+        self.save()
+
+    def add_records_batch(self, records: Dict[str, Dict[str, Any]]) -> None:
+        self.store.update(records)
+        self.save()
+
+    def get_record(self, vector_id: str) -> Optional[Dict[str, Any]]:
+        entry = self.store.get(vector_id)
+        if isinstance(entry, dict) and isinstance(entry.get("vector"), list):
+            return entry
+        if isinstance(entry, list):
+            return {
+                "vector": entry,
+                "embedding_model": "legacy",
+                "dimension": len(entry),
+                "metadata": {},
+            }
+        return None
+
+    def delete_vector(self, vector_id: str) -> None:
+        if vector_id in self.store:
+            del self.store[vector_id]
+            self.save()
+
+    def get_all_records(self) -> Dict[str, Dict[str, Any]]:
+        out: Dict[str, Dict[str, Any]] = {}
+        for k in list(self.store.keys()):
+            rec = self.get_record(k)
+            if rec is not None:
+                out[k] = rec
+        return out
+
+
+class SimpleVectorStoreBackend(VectorStore):
+    """Default Agentic VectorStore backed by AgenticJsonStore (isolated from classic vectors.json)."""
+
+    def __init__(self, store: Optional[Any] = None, filepath: Optional[str] = None):
+        self.store = store or AgenticJsonStore(filepath=filepath)
 
     def add(
         self,

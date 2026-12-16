@@ -1,6 +1,6 @@
 import requests
 import json
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 
 def verify_and_load_model(model_name: str, client: OllamaClient) -> bool:
     """Verifies if the model exists in Ollama. If not, requests a pull."""

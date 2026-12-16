@@ -1,4 +1,4 @@
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 from shared.constants import REFLECTION_SYSTEM_PROMPT
 
 class ReflectionAgent:

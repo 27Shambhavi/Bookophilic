@@ -1,4 +1,4 @@
-from ollama.ollama_client import OllamaClient
+from local_ollama.ollama_client import OllamaClient
 from shared.constants import INSIGHT_SYSTEM_PROMPT
 from typing import List, Dict, Any
 

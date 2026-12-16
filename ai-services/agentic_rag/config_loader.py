@@ -33,6 +33,7 @@ def get_settings():
         GEMINI_MODELS: str = os.getenv("GEMINI_MODELS", "gemini-2.5-flash,gemini-2.5-flash-lite")
         EMBEDDING_PROVIDER: str = os.getenv("EMBEDDING_PROVIDER", "sentence_transformers")
         EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+        GEMINI_EMBEDDING_MODEL: str = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
         AGENT_MAX_RETRIES: int = int(os.getenv("AGENT_MAX_RETRIES", "2"))
         RELEVANCE_THRESHOLD: float = float(os.getenv("RELEVANCE_THRESHOLD", "0.35"))
         TAVILY_API_KEY: Optional[str] = os.getenv("TAVILY_API_KEY", "")
