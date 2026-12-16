@@ -130,6 +130,49 @@ const aiService = {
     return response.data;
   },
 
+  // Agentic RAG & Web RAG
+  async queryAgenticRag(query, { chatHistory = [], bookId = null, mentor = null, url = null } = {}) {
+    const payload = {
+      query,
+      chat_history: chatHistory.map((m) => ({ role: m.role, content: m.content })),
+    };
+    if (bookId) payload.book_id = bookId;
+    if (mentor) payload.mentor = mentor;
+    if (url) payload.url = url;
+
+    const response = await axios.post(
+      `${API_URL}/ai/agentic-rag`,
+      payload,
+      { headers: authService.getAuthHeaders() }
+    );
+    return response.data;
+  },
+
+  async ingestWebUrl(url) {
+    const response = await axios.post(
+      `${API_URL}/ai/web-rag/ingest`,
+      { url },
+      { headers: authService.getAuthHeaders() }
+    );
+    return response.data;
+  },
+
+  async getWebSources() {
+    const response = await axios.get(
+      `${API_URL}/ai/web-rag/sources`,
+      { headers: authService.getAuthHeaders() }
+    );
+    return response.data;
+  },
+
+  async deleteWebSource(docId) {
+    const response = await axios.delete(
+      `${API_URL}/ai/web-rag/sources/${encodeURIComponent(docId)}`,
+      { headers: authService.getAuthHeaders() }
+    );
+    return response.data;
+  },
+
   async uploadBookPdf(bookId, file) {
     const formData = new FormData();
     formData.append('file', file);

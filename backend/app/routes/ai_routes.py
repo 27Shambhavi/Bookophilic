@@ -7,6 +7,15 @@ from app.models.user_model import User
 from app.dependencies.auth import get_current_user
 from app.services.analytics_service import AnalyticsService
 from app.services.rag_service import RagService
+from app.services.agentic_rag_service import AgenticRagService, SSRFBlockedError
+from app.schemas.agentic_rag_schema import (
+    AgenticRagRequest,
+    AgenticRagResponse,
+    WebIngestRequest,
+    WebIngestResponse,
+    WebSourceItem,
+    WebDeleteResponse,
+)
 from pydantic import BaseModel
 
 # Resolve ai-services path
@@ -23,6 +32,7 @@ analytics_service = AnalyticsService()
 sentiment_analyzer = SentimentAnalyzer()
 theme_classifier = ThemeClassifier()
 rag_service = RagService()
+agentic_rag_service = AgenticRagService()
 
 class SentimentRequest(BaseModel):
     text: str
@@ -134,3 +144,84 @@ async def upload_pdf(
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
     file_bytes = await file.read()
     return rag_service.summarize_pdf(db, book_id, current_user.id, file.filename, file_bytes)
+
+
+@router.post("/agentic-rag", response_model=AgenticRagResponse)
+def query_agentic_rag(
+    req: AgenticRagRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not req.query or not req.query.strip():
+        raise HTTPException(status_code=400, detail="Query cannot be empty")
+    try:
+        history = [
+            {"role": turn.role, "content": turn.content}
+            for turn in (req.chat_history or [])
+        ]
+        return agentic_rag_service.query(
+            db=db,
+            user_id=current_user.id,
+            query=req.query.strip(),
+            chat_history=history,
+            book_id=req.book_id,
+            mentor=req.mentor,
+            url=req.url,
+        )
+    except SSRFBlockedError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to complete Agentic RAG request right now.",
+        )
+
+
+@router.post("/web-rag/ingest", response_model=WebIngestResponse)
+def ingest_web_source(
+    req: WebIngestRequest,
+    current_user: User = Depends(get_current_user),
+):
+    if not req.url or not req.url.strip():
+        raise HTTPException(status_code=400, detail="URL cannot be empty")
+    try:
+        return agentic_rag_service.ingest_web_url(user_id=current_user.id, url=req.url.strip())
+    except SSRFBlockedError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not fetch or index the provided URL. Please verify it is a reachable public web page.",
+        )
+
+
+@router.get("/web-rag/sources", response_model=list[WebSourceItem])
+def list_web_sources(current_user: User = Depends(get_current_user)):
+    try:
+        return agentic_rag_service.list_web_sources(user_id=current_user.id)
+    except Exception:
+        raise HTTPException(status_code=500, detail="Could not retrieve web sources.")
+
+
+@router.delete("/web-rag/sources/{doc_id}", response_model=WebDeleteResponse)
+def delete_web_source(
+    doc_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        deleted = agentic_rag_service.delete_web_source(user_id=current_user.id, doc_id=doc_id)
+        if deleted == 0:
+            raise HTTPException(status_code=404, detail="Web source not found")
+        return {
+            "deleted_chunks": deleted,
+            "doc_id": doc_id,
+            "message": "Web source removed successfully",
+        }
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=500, detail="Could not delete web source.")

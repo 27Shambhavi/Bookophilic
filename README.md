@@ -118,17 +118,97 @@ This feature improves discoverability and makes navigating large collections sig
 
 # 🏗️ System Architecture
 
-The platform follows a modern AI-powered full-stack architecture.
+The platform follows a modern AI-powered full-stack architecture with both **Classic RAG** and an **Agentic RAG** layer orchestrated via LangGraph.
 
-User requests originate from the React frontend and are processed through FastAPI backend services.
+```mermaid
+flowchart TD
+    UI[React Frontend - RagWorkspace] --> API[FastAPI Backend /api/ai/agentic-rag]
+    API --> INGEST[URL Ingest Guard - SSRF Safe]
+    INGEST --> SUP[LangGraph Supervisor - Intent Classifier]
+    SUP -->|library_rag| LIB[Library Search - Books, PDFs, Notes, Flashcards]
+    LIB --> GRADE{Relevance Grader >= Threshold}
+    GRADE -->|weak & retries left| REWRITE[Query Rewriter]
+    REWRITE --> LIB
+    GRADE -->|relevant| VERIFY[Synthesize & Verify Claims]
+    GRADE -->|exhausted retries| FALLBACK[Web Search Fallback - Tavily / DuckDuckGo]
+    FALLBACK --> VERIFY
+    SUP -->|web_rag| WEBRAG[Web RAG Search - User Web Chunks]
+    WEBRAG -->|relevant| VERIFY
+    WEBRAG -->|empty| FALLBACK
+    SUP -->|web_search| FALLBACK
+    SUP -->|flashcards| FC[FlashcardService & SM-2]
+    SUP -->|study_review| SM2[SM-2 Due & Weak Topics]
+    SUP -->|recommend_books| REC[RecommendationService]
+    SUP -->|mentor| MEN[InsightAgent / Mentor]
+    SUP -->|general| GEN[Gemini Failover LLM]
+    VERIFY --> API
+```
 
-Depending on the request type, the backend communicates with the database, AI services, embedding models, or recommendation engines.
+---
 
-For document-based question answering, uploaded content is converted into vector embeddings and searched using semantic similarity techniques before responses are generated.
+## ⚙️ Setup & Environment Variables
 
-Architecture Flow:
+1. **Backend dependencies** (Python 3.10+):
+   ```bash
+   pip install -r backend/requirements.txt
+   ```
+2. **Frontend dependencies**:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+3. **Environment variables** (see `.env.example` for all variable names):
+   - Database & Auth: `DATABASE_URL`, `JWT_SECRET`, `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`
+   - Gemini & Agentic RAG: `GEMINI_API_KEY`, `GEMINI_MODELS` (comma-separated failover order, e.g. `gemini-2.5-flash,gemini-2.5-flash-lite`), `EMBEDDING_PROVIDER` (`sentence_transformers` or `ollama`), `AGENT_MAX_RETRIES`, `RELEVANCE_THRESHOLD`
+   - Optional Web Search & Local LLM Fallback: `TAVILY_API_KEY` (uses DuckDuckGo automatically when unset), `OLLAMA_BASE_URL`, `OLLAMA_MODEL`
+   - Optional SMTP: `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`
+4. **One-time Vector Reindex** (recommended when switching from legacy 128-dim mock embeddings to 384-dim `all-MiniLM-L6-v2`):
+   ```bash
+   python ai-services/agentic_rag/reindex.py
+   ```
+   This automatically creates a timestamped backup of `dataset/embeddings/vectors.json` before rebuilding embeddings with model and dimension metadata.
 
-User → React Frontend → FastAPI Backend → AI Services / Database Layer → Response Generation
+---
+
+## 🔌 Agentic RAG & Web RAG API Endpoints
+
+All new endpoints require JWT authentication (`Authorization: Bearer <token>`) and isolate every vector, document, and tool call to `current_user.id`. Existing endpoints (including `POST /api/ai/rag`) remain unchanged.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/api/ai/agentic-rag` | Run LangGraph Supervisor (`query`, optional `chat_history`, `book_id`, `mentor`, `url`). Returns `answer`, `route`, `sources`, `trace`, `used_fallback`, `provider_used`. |
+| `POST` | `/api/ai/web-rag/ingest` | Validate (with SSRF protection), fetch, chunk, embed, and index a public `http`/`https` URL for the current user. |
+| `GET` | `/api/ai/web-rag/sources` | List all indexed Web RAG sources for the current user (including chunk counts and active status). |
+| `DELETE` | `/api/ai/web-rag/sources/{doc_id}` | Remove an indexed Web RAG source for the current user. |
+
+---
+
+## 📊 Evaluation Results (Classic RAG vs. Agentic RAG)
+
+Evaluated across 27 reading-domain questions (`tests/eval/eval_dataset.json`: 11 in-library, 8 multi-book comparisons, 8 out-of-library) using `tests/eval/run_eval.py` in offline fixture mode (384-dim `all-MiniLM-L6-v2` embeddings + mocked LLM/web fixtures; full breakdown in [docs/eval_results.md](docs/eval_results.md)):
+
+| Metric | Classic RAG | Agentic RAG |
+| --- | ---: | ---: |
+| Correct / Expected Answer (27 total) | 0/27 (0%) | 23/27 (85%) |
+| Groundedness (27 total) | 13/27 (48%) | 26/27 (96%) |
+| Correct "Not Found" Abstention (8 out-of-library) | 0/8 (0%) | 8/8 (100%) |
+
+To run tests and evaluation:
+```bash
+pytest -v
+python tests/eval/run_eval.py          # offline fixture mode (0 API quota)
+python tests/eval/run_eval.py --live   # optional live Gemini API run
+```
+
+---
+
+## ⚠️ Known Limitations
+
+- **JSON Vector Store (`SimpleVectorStore`):** Default vector storage uses `dataset/embeddings/vectors.json` behind the `VectorStore` interface (`ai-services/agentic_rag/vector_store.py`). This works well for personal libraries, though large multi-thousand-chunk collections should swap in Chroma, FAISS, or Pinecone via the `VectorStore` interface.
+- **Windows Application Control Fallback for Embeddings:** If OS DLL policies (e.g., `WinError 4551`) block PyTorch/SciPy DLLs from loading `sentence-transformers`, `EmbeddingService` automatically falls back to a pure-NumPy + `safetensors` + `tokenizers` BERT encoder using the cached `all-MiniLM-L6-v2` weights.
+- **Offline Evaluation Fixtures:** The metrics in `docs/eval_results.md` reflect offline fixture mode (deterministic LLM/web mocks with real 384-dim embeddings); run `python tests/eval/run_eval.py --live` with a valid `GEMINI_API_KEY` to benchmark live Gemini responses.
+- **Frontend Build Prerequisites:** `frontend/node_modules` is not committed to the repository; run `npm install` inside `frontend/` before running `npm run build` or `npm run dev`.
 
 ---
 

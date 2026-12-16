@@ -7,11 +7,17 @@ pydantic==2.6.4
 pydantic-settings==2.2.1
 python-jose[cryptography]==3.3.0
 python-multipart==0.0.9
-requests==2.31.0
-numpy==1.26.4
-pymysql
+requests>=2.31.0
+numpy>=1.26.4
 python-dotenv==1.0.1
 email-validator>=2.0.0
 bcrypt>=4.0.0
+pypdf>=4.0.0
+langgraph>=0.2.0
+langchain-core>=0.3.0
+google-genai>=1.0.0
+beautifulsoup4>=4.12.0
+duckduckgo-search>=7.0.0
+sentence-transformers>=3.0.0
 
 

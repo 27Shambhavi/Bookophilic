@@ -1,0 +1,31 @@
+[
+  {"id": "in_01", "category": "in_library", "question": "What are the four laws of behavior change in Atomic Habits?", "expected_keywords": ["obvious", "attractive", "easy", "satisfying"], "expected_books": ["Atomic Habits"]},
+  {"id": "in_02", "category": "in_library", "question": "What does Atomic Habits say about 1% daily improvements?", "expected_keywords": ["1%", "37", "compound"], "expected_books": ["Atomic Habits"]},
+  {"id": "in_03", "category": "in_library", "question": "What is habit stacking according to my notes?", "expected_keywords": ["current habit", "new habit", "after"], "expected_books": ["Atomic Habits"]},
+  {"id": "in_04", "category": "in_library", "question": "What does Marcus Aurelius write in Meditations about power over the mind?", "expected_keywords": ["mind", "outside events", "strength"], "expected_books": ["Meditations"]},
+  {"id": "in_05", "category": "in_library", "question": "According to Meditations, how should obstacles be viewed?", "expected_keywords": ["impediment", "way", "action"], "expected_books": ["Meditations"]},
+  {"id": "in_06", "category": "in_library", "question": "What does Cal Newport define as Deep Work?", "expected_keywords": ["distraction-free", "cognitive", "value"], "expected_books": ["Deep Work"]},
+  {"id": "in_07", "category": "in_library", "question": "What is attention residue in Deep Work?", "expected_keywords": ["switching", "attention", "previous task"], "expected_books": ["Deep Work"]},
+  {"id": "in_08", "category": "in_library", "question": "What scheduling strategies are discussed in my Deep Work notes?", "expected_keywords": ["monastic", "bimodal", "rhythmic"], "expected_books": ["Deep Work"]},
+  {"id": "in_09", "category": "in_library", "question": "How does Nick Bostrom define superintelligence?", "expected_keywords": ["exceeds", "cognitive", "human"], "expected_books": ["Superintelligence"]},
+  {"id": "in_10", "category": "in_library", "question": "What is the control problem in Superintelligence?", "expected_keywords": ["align", "values", "safe"], "expected_books": ["Superintelligence"]},
+  {"id": "in_11", "category": "in_library", "question": "What is an intelligence explosion?", "expected_keywords": ["recursive", "self-improvement", "rapid"], "expected_books": ["Superintelligence"]},
+
+  {"id": "cmp_01", "category": "multi_book_comparison", "question": "Compare how Atomic Habits and Deep Work treat environment and distractions.", "expected_keywords": ["obvious", "distraction", "environment"], "expected_books": ["Atomic Habits", "Deep Work"]},
+  {"id": "cmp_02", "category": "multi_book_comparison", "question": "Compare Stoic control in Meditations with behavior cues in Atomic Habits.", "expected_keywords": ["control", "mind", "cue"], "expected_books": ["Meditations", "Atomic Habits"]},
+  {"id": "cmp_03", "category": "multi_book_comparison", "question": "Compare Deep Work's cognitive focus with Meditations' mental discipline.", "expected_keywords": ["focus", "mind", "attention"], "expected_books": ["Deep Work", "Meditations"]},
+  {"id": "cmp_04", "category": "multi_book_comparison", "question": "Compare compounding effects in Atomic Habits and recursive self-improvement in Superintelligence.", "expected_keywords": ["compound", "recursive", "self-improvement"], "expected_books": ["Atomic Habits", "Superintelligence"]},
+  {"id": "cmp_05", "category": "multi_book_comparison", "question": "How do Meditations and Superintelligence differ in their view of human agency and control?", "expected_keywords": ["outside events", "align", "control"], "expected_books": ["Meditations", "Superintelligence"]},
+  {"id": "cmp_06", "category": "multi_book_comparison", "question": "Compare deliberate practice routines in Deep Work with habit stacking in Atomic Habits.", "expected_keywords": ["rhythmic", "stack", "habit"], "expected_books": ["Deep Work", "Atomic Habits"]},
+  {"id": "cmp_07", "category": "multi_book_comparison", "question": "Contrast the risks of attention residue in Deep Work with existential alignment risks in Superintelligence.", "expected_keywords": ["residue", "align", "cognitive"], "expected_books": ["Deep Work", "Superintelligence"]},
+  {"id": "cmp_08", "category": "multi_book_comparison", "question": "What lessons on daily consistency emerge when combining Atomic Habits and Meditations?", "expected_keywords": ["1%", "obstacle", "action"], "expected_books": ["Atomic Habits", "Meditations"]},
+
+  {"id": "out_01", "category": "out_of_library", "question": "Who is the author of Dune and what are the sandworms called?", "expected_keywords": ["not found in your library"], "expected_books": []},
+  {"id": "out_02", "category": "out_of_library", "question": "What happens to Bilbo Baggins when he meets Smaug in The Hobbit?", "expected_keywords": ["not found in your library"], "expected_books": []},
+  {"id": "out_03", "category": "out_of_library", "question": "How does Stephen Hawking explain Hawking radiation in A Brief History of Time?", "expected_keywords": ["not found in your library"], "expected_books": []},
+  {"id": "out_04", "category": "out_of_library", "question": "What are the two thinking systems in Daniel Kahneman's Thinking, Fast and Slow?", "expected_keywords": ["not found in your library"], "expected_books": []},
+  {"id": "out_05", "category": "out_of_library", "question": "Explain Yuval Noah Harari's Cognitive Revolution from Sapiens.", "expected_keywords": ["not found in your library"], "expected_books": []},
+  {"id": "out_06", "category": "out_of_library", "question": "What value investing margin-of-safety rule does Benjamin Graham teach?", "expected_keywords": ["not found in your library"], "expected_books": []},
+  {"id": "out_07", "category": "out_of_library", "question": "Who won the Nobel Prize in Literature in 2024?", "expected_keywords": ["not found in your library"], "expected_books": []},
+  {"id": "out_08", "category": "out_of_library", "question": "What are the core principles of clean architecture in Robert Martin's Clean Code?", "expected_keywords": ["not found in your library"], "expected_books": []}
+]
