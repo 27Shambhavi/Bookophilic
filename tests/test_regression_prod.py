@@ -1,6 +1,7 @@
 import builtins
 import os
 import sys
+import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -129,56 +130,70 @@ class TestPreExistingEndpointsRegression(unittest.TestCase):
 
     def test_core_endpoints_with_agentic_mocked_present(self):
         app, client = _build_test_client()
-        try:
-            hdr = self._exercise_all_core_endpoints(client, "present@example.com")
-            with patch(
-                "app.services.agentic_rag_service.AgenticRagService.query",
-                return_value={
-                    "answer": "Grounded mock response",
-                    "route": "library_rag",
-                    "sources": [],
-                    "trace": [],
-                    "used_fallback": False,
-                    "provider_used": "gemini:mock",
-                },
-            ):
-                r_ag = client.post("/api/ai/agentic-rag", json={"query": "Test"}, headers=hdr)
-                self.assertEqual(r_ag.status_code, 200)
-                self.assertEqual(r_ag.json()["answer"], "Grounded mock response")
-        finally:
-            app.dependency_overrides.clear()
+        from app.routes import ai_routes
+        from embeddings.vector_store import SimpleVectorStore
+
+        orig_vs = ai_routes.rag_service.vector_store
+        with tempfile.TemporaryDirectory() as tmp:
+            ai_routes.rag_service.vector_store = SimpleVectorStore(filepath=os.path.join(tmp, "v.json"))
+            try:
+                hdr = self._exercise_all_core_endpoints(client, "present@example.com")
+                with patch(
+                    "app.services.agentic_rag_service.AgenticRagService.query",
+                    return_value={
+                        "answer": "Grounded mock response",
+                        "route": "library_rag",
+                        "sources": [],
+                        "trace": [],
+                        "used_fallback": False,
+                        "provider_used": "gemini:mock",
+                    },
+                ):
+                    r_ag = client.post("/api/ai/agentic-rag", json={"query": "Test"}, headers=hdr)
+                    self.assertEqual(r_ag.status_code, 200)
+                    self.assertEqual(r_ag.json()["answer"], "Grounded mock response")
+            finally:
+                ai_routes.rag_service.vector_store = orig_vs
+                app.dependency_overrides.clear()
 
     def test_core_endpoints_when_agentic_imports_missing(self):
         app, client = _build_test_client()
+        from app.routes import ai_routes
+        from embeddings.vector_store import SimpleVectorStore
+
         orig_import = builtins.__import__
+        orig_vs = ai_routes.rag_service.vector_store
 
         def blocked_agentic_import(name, globals=None, locals=None, fromlist=(), level=0):
             if name.startswith(("langgraph", "google.genai", "bs4", "duckduckgo_search", "ddgs", "agentic_rag")):
                 raise ImportError(f"Simulated missing package: {name}")
             return orig_import(name, globals, locals, fromlist, level)
 
-        try:
-            # Remove cached agentic modules so lazy import re-runs under ImportError simulation
-            saved_mods = {
-                k: sys.modules.pop(k)
-                for k in list(sys.modules.keys())
-                if k.startswith(("langgraph", "agentic_rag"))
-            }
+        with tempfile.TemporaryDirectory() as tmp:
+            ai_routes.rag_service.vector_store = SimpleVectorStore(filepath=os.path.join(tmp, "v.json"))
             try:
-                with patch("builtins.__import__", side_effect=blocked_agentic_import):
-                    hdr = self._exercise_all_core_endpoints(client, "missing@example.com")
+                # Remove cached agentic modules so lazy import re-runs under ImportError simulation
+                saved_mods = {
+                    k: sys.modules.pop(k)
+                    for k in list(sys.modules.keys())
+                    if k.startswith(("langgraph", "agentic_rag"))
+                }
+                try:
+                    with patch("builtins.__import__", side_effect=blocked_agentic_import):
+                        hdr = self._exercise_all_core_endpoints(client, "missing@example.com")
 
-                    r_health = client.get("/api/health")
-                    self.assertEqual(r_health.status_code, 200)
-                    self.assertFalse(r_health.json()["agentic"])
+                        r_health = client.get("/api/health")
+                        self.assertEqual(r_health.status_code, 200)
+                        self.assertFalse(r_health.json()["agentic"])
 
-                    r_ag = client.post("/api/ai/agentic-rag", json={"query": "Test"}, headers=hdr)
-                    self.assertEqual(r_ag.status_code, 503)
-                    self.assertIn("not available", r_ag.json()["detail"].lower())
+                        r_ag = client.post("/api/ai/agentic-rag", json={"query": "Test"}, headers=hdr)
+                        self.assertEqual(r_ag.status_code, 503)
+                        self.assertIn("not available", r_ag.json()["detail"].lower())
+                finally:
+                    sys.modules.update(saved_mods)
             finally:
-                sys.modules.update(saved_mods)
-        finally:
-            app.dependency_overrides.clear()
+                ai_routes.rag_service.vector_store = orig_vs
+                app.dependency_overrides.clear()
 
 
 class TestGeminiEmbeddingsAndProductionConfig(unittest.TestCase):
